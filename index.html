@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#343633">
+  <title>Nomihodai Log</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.json">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Nomihodai">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+</head>
+
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Nomihodai Log ホーム">
+        <span class="brand-mark">N</span>
+        <span><strong>Nomihodai Log</strong><small>MY DRINKING JOURNAL</small></span>
+      </a>
+      <button class="icon-button" id="profileButton" aria-label="プロフィール">⋯</button>
+    </header>
+
+    <main>
+      <div id="homeView" class="app-view">
+        <section class="welcome">
+          <div>
+            <p class="eyebrow" id="todayLabel">YOUR JOURNAL</p>
+            <h1>飲み歩きの記録を、<br>ひとつずつ。</h1>
+            <p class="subcopy">訪れたお店も、その日の一皿も。</p>
+          </div>
+          <div class="welcome-stamp" aria-hidden="true"><span>GOOD</span><b>FOOD<br>& DRINK</b><span>GOOD
+              MEMORIES</span></div>
+        </section>
+
+        <section class="year-summary panel">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">YEARLY SUMMARY</p>
+              <h2><span id="summaryYear">2026</span>年の記録</h2>
+            </div>
+            <span class="quiet-tag">MY RECORD</span>
+          </div>
+          <div class="stats">
+            <div class="stat"><span class="stat-number" id="visitCount">3</span><span
+                class="stat-label">訪問回数</span><small>再訪も含む</small></div>
+            <div class="stat-divider"></div>
+            <div class="stat"><span class="stat-number" id="shopCount">2</span><span
+                class="stat-label">訪問店舗数</span><small>重複を除く</small></div>
+            <div class="stat-divider"></div>
+            <div class="stat"><span class="stat-number" id="dayCount">2</span><span
+                class="stat-label">飲み歩いた日</span><small>訪問日数</small></div>
+          </div>
+        </section>
+
+        <section class="quick-actions">
+          <button class="primary-button" id="openAdd"><span class="plus">＋</span> 訪問を記録する</button>
+          <button class="secondary-button" id="scrollHistory">履歴を見る <span>↓</span></button>
+        </section>
+
+        <section class="content-section" id="historySection">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">RECENT VISITS</p>
+              <h2>最近の訪問</h2>
+            </div>
+            <button class="text-button" id="showAll">すべて見る →</button>
+          </div>
+          <div class="visit-list" id="visitList"></div>
+          <div class="empty-state hidden" id="emptyState">
+            <span class="empty-icon">＋</span>
+            <strong>最初の訪問を記録しましょう</strong>
+            <p>お店の名前や評価を入力すると、ここに履歴が追加されます。</p>
+          </div>
+        </section>
+
+        <section class="note-card">
+          <div class="note-icon">✳</div>
+          <div>
+            <p class="eyebrow">A LITTLE NOTE</p><strong>お気に入りのお店を、忘れないように。</strong>
+            <p>訪問回数も、思い出も、ここにまとめて。</p>
+          </div>
+        </section>
+      </div>
+      <section id="historyView" class="app-view extra-view hidden">
+        <div class="page-heading">
+          <p class="eyebrow">VISIT HISTORY</p>
+          <h1>訪問履歴</h1>
+          <p>これまでに訪れたお店の記録です。</p>
+        </div>
+        <div class="filter-row"><label for="historyYear">表示する年</label><select id="historyYear">
+            <option value="all">すべて</option>
+          </select></div>
+        <div class="visit-list" id="allVisitList"></div>
+        <div class="empty-state hidden" id="historyEmpty">まだ訪問履歴がありません。</div>
+      </section>
+      <section id="shopsView" class="app-view extra-view hidden">
+
+        <!-- お店一覧 -->
+        <div id="shopsListPanel">
+          <div class="page-heading">
+            <p class="eyebrow">MY PLACES</p>
+            <h1>お店一覧</h1>
+            <p>訪問したお店を、重複なしでまとめています。</p>
+          </div>
+
+          <div class="filter-row">
+            <span id="registeredShopCount">0店舗</span>
+            <span class="muted">再訪回数も確認できます</span>
+          </div>
+
+          <input type="search" id="shopSearch" class="shop-search" placeholder="店名・エリアで検索" />
+
+          <div class="sort-row">
+            <label for="shopSort">並び替え</label>
+            <select id="shopSort">
+              <option value="recent">最近訪問した順</option>
+              <option value="count">訪問回数が多い順</option>
+              <option value="name">店名順</option>
+            </select>
+          </div>
+
+          <div class="shop-grid" id="shopList"></div>
+
+          <div class="empty-state hidden" id="shopsEmpty">
+            お店を記録すると、ここに一覧表示されます。
+          </div>
+        </div>
+
+        <!-- 店舗詳細 -->
+        <div id="shopDetailPanel" class="hidden">
+
+          <button type="button" class="edit-button" id="backToShops">
+            ← お店一覧に戻る
+          </button>
+
+          <div class="page-heading">
+            <p class="eyebrow">SHOP DETAIL</p>
+            <h1 id="detailShopName">店舗名</h1>
+            <p id="detailShopMeta">エリア・ジャンル</p>
+          </div>
+
+          <div class="summary-grid">
+            <div class="summary-card">
+              <span>訪問回数</span>
+              <strong id="detailVisitCount">0回</strong>
+            </div>
+            <div class="summary-card">
+              <span>平均評価</span>
+              <strong id="detailAverageRating">-</strong>
+            </div>
+          </div>
+
+          <div class="section-heading">
+            <h2>訪問履歴</h2>
+          </div>
+
+          <div id="detailVisitList"></div>
+
+          <div class="empty-state hidden" id="detailEmpty">
+            訪問記録がありません。
+          </div>
+
+        </div>
+      </section>
+      <section id="statsView" class="app-view extra-view hidden">
+        <div class="page-heading">
+          <p class="eyebrow">YOUR TRENDS</p>
+          <h1>年間の集計</h1>
+          <p>訪問記録から飲み歩きの傾向を振り返ります。</p>
+        </div>
+        <div class="panel stats-panel">
+          <div class="section-heading">
+            <h2 id="statsYearTitle">2026年</h2><span class="quiet-tag">YEARLY</span>
+          </div>
+          <div class="stats">
+            <div class="stat"><span class="stat-number" id="statsVisits">0</span><span class="stat-label">訪問回数</span>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat"><span class="stat-number" id="statsShops">0</span><span class="stat-label">訪問店舗数</span>
+            </div>
+          </div>
+        </div>
+        <div class="panel breakdown-panel">
+          <p class="eyebrow">BY MONTH</p>
+          <h2>月別の訪問回数</h2>
+          <div id="monthlyStats" class="bar-list"></div>
+        </div>
+        <div class="panel breakdown-panel">
+          <p class="eyebrow">BY GENRE</p>
+          <h2>ジャンル別の訪問回数</h2>
+          <div id="genreStats" class="genre-list"></div>
+        </div>
+        <div class="panel backup-panel">
+          <p class="eyebrow">DATA BACKUP</p>
+          <h2>データのバックアップ</h2>
+          <p>訪問記録や写真を保存・復元できます。</p>
+
+          <button type="button" class="primary-button" id="exportBackup">
+            バックアップを書き出す
+          </button>
+
+          <div class="backup-import">
+            <label for="importBackup">バックアップから復元</label>
+            <input type="file" id="importBackup" accept=".json,application/json">
+            <button type="button" class="secondary-button" id="importBackupButton">
+              ファイルを読み込む
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" aria-label="メインメニュー">
+      <button class="nav-item active" data-tab="home"><span>⌂</span><small>ホーム</small></button>
+      <button class="nav-item" data-tab="history" id="navHistory"><span>▤</span><small>履歴</small></button>
+      <button class="nav-item nav-add" id="navAdd" aria-label="訪問を記録"><span>＋</span></button>
+      <button class="nav-item" data-tab="shops"><span>▦</span><small>お店</small></button>
+      <button class="nav-item" data-tab="stats"><span>▥</span><small>集計</small></button>
+    </nav>
+  </div>
+
+  <dialog id="visitDialog" class="visit-dialog">
+    <form id="visitForm" method="dialog">
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">VISIT JOURNAL</p>
+          <h2 id="visitDialogTitle">訪問を記録</h2>
+        </div>
+        <button type="button" class="close-button" id="closeDialog" aria-label="閉じる">×</button>
+      </div>
+      <label>お店の名前 <span class="required">必須</span><input id="shopName" name="shopName" placeholder="例：魚金" required
+          maxlength="60"></label>
+      <div class="form-row">
+        <label>訪問日<input id="visitDate" name="visitDate" type="date" required></label>
+        <label>エリア<input id="area" name="area" placeholder="例：池袋" maxlength="40"></label>
+      </div>
+      <label>料理ジャンル
+        <select id="genre" name="genre">
+          <option value="">選択してください</option>
+          <option>海鮮</option>
+          <option>焼き鳥</option>
+          <option>居酒屋</option>
+          <option>和食</option>
+          <option>イタリアン</option>
+          <option>中華</option>
+          <option>その他</option>
+        </select>
+      </label>
+      <label>お店の評価 <span class="rating-help">タップして評価</span>
+        <div class="star-picker" id="starPicker" role="group" aria-label="星評価">
+          <button type="button" data-star="1" aria-label="1つ星">★</button><button type="button" data-star="2"
+            aria-label="2つ星">★</button><button type="button" data-star="3" aria-label="3つ星">★</button><button
+            type="button" data-star="4" aria-label="4つ星">★</button><button type="button" data-star="5"
+            aria-label="5つ星">★</button>
+        </div>
+      </label>
+      <label>メモ・感想<textarea id="memo" name="memo" rows="3" placeholder="料理やお店の雰囲気など"></textarea></label>
+      <div class="form-field">
+        <label for="visitPhoto">写真</label>
+        <input type="file" id="visitPhoto" accept="image/*" />
+        <div id="photoPreview" class="photo-preview hidden">
+          <img id="previewImage" alt="写真プレビュー">
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button class="delete-button hidden" type="button" id="deleteVisit">この記録を削除</button>
+        <button class="primary-button save-button" type="submit" id="saveVisit">この訪問を保存する</button>
+      </div>
+      <p class="form-footnote">この試作版では、記録は現在のブラウザ内に保存されます。</p>
+    </form>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <!-- 写真拡大ダイアログ -->
+  <dialog id="photoDialog" class="photo-dialog">
+    <button type="button" id="closePhoto" class="photo-close">
+      ×
+    </button>
+    <img id="largePhoto" alt="拡大写真">
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+
+</html>
