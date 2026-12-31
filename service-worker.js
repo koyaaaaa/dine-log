@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "nomihodai-log-v3";
+const CACHE_NAME = "nomihodai-log-v4";
 
 const FILES_TO_CACHE = [
   "./",
@@ -10,29 +10,32 @@ const FILES_TO_CACHE = [
   "./icon.svg"
 ];
 
-// インストール時に必要なファイルを保存
+// インストール時に新しいファイルを保存
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(cache => {
       return cache.addAll(FILES_TO_CACHE);
-    })
+    }).then(() => self.skipWaiting())
   );
 });
 
-// 古いキャッシュを削除
+// 新しいService Workerをすぐに有効化
 self.addEventListener("activate", event => {
   event.waitUntil(
-    caches.keys().then(keys => {
-      return Promise.all(
-        keys
-          .filter(key => key !== CACHE_NAME)
-          .map(key => caches.delete(key))
-      );
-    })
+    Promise.all([
+      caches.keys().then(keys => {
+        return Promise.all(
+          keys
+            .filter(key => key !== CACHE_NAME)
+            .map(key => caches.delete(key))
+        );
+      }),
+      self.clients.claim()
+    ])
   );
 });
 
-// キャッシュがあればキャッシュを使用
+// キャッシュがあれば使用
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
 
