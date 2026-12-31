@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "nomihodai-log-v1";
+const CACHE_NAME = "nomihodai-log-v2";
 
 const FILES_TO_CACHE = [
   "./",

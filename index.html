@@ -154,6 +154,19 @@
           </div>
 
           <div class="section-heading">
+            <div class="shop-map-section">
+              <div class="section-heading">
+                <h2>場所</h2>
+              </div>
+
+              <div id="shopMap" class="shop-map"></div>
+
+              <p id="shopAddressText" class="shop-address-text"></p>
+
+              <a id="openGoogleMaps" class="map-link" href="#" target="_blank" rel="noopener noreferrer">
+                Googleマップで開く ↗
+              </a>
+            </div>
             <h2>訪問履歴</h2>
           </div>
 
@@ -237,6 +250,9 @@
         <label>訪問日<input id="visitDate" name="visitDate" type="date" required></label>
         <label>エリア<input id="area" name="area" placeholder="例：池袋" maxlength="40"></label>
       </div>
+      <label>お店の住所
+        <input id="address" name="address" placeholder="例：東京都豊島区西池袋1-1-1" maxlength="150">
+      </label>
       <label>料理ジャンル
         <select id="genre" name="genre">
           <option value="">選択してください</option>

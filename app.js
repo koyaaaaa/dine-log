@@ -301,6 +301,30 @@ function renderShopDetail(key) {
 
   const latest = shopVisits[0];
 
+  const savedAddress = shopVisits.find(
+    visit => visit.address && visit.address.trim()
+  )?.address || "";
+
+  const mapQuery = savedAddress ||
+    [latest.shopName, latest.area].filter(Boolean).join(" ");
+
+  const encodedQuery = encodeURIComponent(mapQuery);
+
+  const mapFrame = document.createElement("iframe");
+  mapFrame.src = `https://www.google.com/maps?q=${encodedQuery}&output=embed`;
+  mapFrame.title = `${latest.shopName}の地図`;
+  mapFrame.loading = "lazy";
+  mapFrame.referrerPolicy = "no-referrer-when-downgrade";
+  mapFrame.allowFullscreen = true;
+
+  $("shopMap").replaceChildren(mapFrame);
+
+  $("shopAddressText").textContent =
+    savedAddress || `検索場所：${mapQuery}`;
+
+  $("openGoogleMaps").href =
+    `https://www.google.com/maps/search/?api=1&query=${encodedQuery}`;
+
   $("detailShopName").textContent = latest.shopName;
   $("detailShopMeta").textContent =
     [latest.area, latest.genre].filter(Boolean).join(" ・ ") ||
@@ -338,6 +362,147 @@ function renderShopDetail(key) {
 
   $("shopsListPanel").classList.add("hidden");
   $("shopDetailPanel").classList.remove("hidden");
+}
+
+// 住所から座標を取得する
+const GEO_CACHE_KEY = "dine-log-geocode-cache-v1";
+
+let shopMarkers = null;
+let lastGeocodeRequestAt = 0;
+
+async function geocodeAddress(address) {
+  const cache = JSON.parse(
+    localStorage.getItem(GEO_CACHE_KEY) || "{}"
+  );
+
+  if (cache[address]) {
+    return cache[address];
+  }
+
+  // 検索間隔を1秒以上空ける
+  const wait = Math.max(
+    0,
+    1100 - (Date.now() - lastGeocodeRequestAt)
+  );
+
+  if (wait > 0) {
+    await new Promise(resolve => setTimeout(resolve, wait));
+  }
+
+  lastGeocodeRequestAt = Date.now();
+
+  const url = new URL(
+    "https://nominatim.openstreetmap.org/search"
+  );
+
+  url.searchParams.set("format", "jsonv2");
+  url.searchParams.set("limit", "1");
+  url.searchParams.set("countrycodes", "jp");
+  url.searchParams.set("q", address);
+
+  try {
+    const response = await fetch(url);
+
+    if (!response.ok) return null;
+
+    const results = await response.json();
+
+    if (!results.length) return null;
+
+    const location = {
+      lat: Number(results[0].lat),
+      lon: Number(results[0].lon)
+    };
+
+    cache[address] = location;
+
+    localStorage.setItem(
+      GEO_CACHE_KEY,
+      JSON.stringify(cache)
+    );
+
+    return location;
+
+  } catch (error) {
+    console.error("住所検索に失敗しました:", error);
+    return null;
+  }
+}
+
+// 登録済みのお店を地図上に表示する
+async function renderAllShopsOnMap() {
+  if (!allShopsMap) return;
+
+  if (!shopMarkers) {
+    shopMarkers = L.layerGroup().addTo(allShopsMap);
+  }
+
+  shopMarkers.clearLayers();
+
+  const visits = sortedVisits();
+  const shopMapData = new Map();
+
+  //一時追加
+  console.log("訪問データ:", visits);
+  console.log("住所登録済み:", visits.filter(v => v.address));
+
+  // 同じお店の訪問記録をまとめる
+  visits.forEach(visit => {
+    const key = visit.shopName.trim().toLocaleLowerCase();
+
+    if (!key) return;
+
+    if (!shopMapData.has(key)) {
+      shopMapData.set(key, {
+        name: visit.shopName,
+        address: "",
+        count: 0
+      });
+    }
+
+    const shop = shopMapData.get(key);
+    shop.count++;
+
+    if (!shop.address && visit.address) {
+      shop.address = visit.address.trim();
+    }
+  });
+
+  const bounds = [];
+
+  // 住所を座標に変換してピンを配置
+  for (const shop of shopMapData.values()) {
+    if (!shop.address) continue;
+
+    const location = await geocodeAddress(shop.address);
+
+    if (!location) continue;
+
+    const marker = L.marker([
+      location.lat,
+      location.lon
+    ]).addTo(shopMarkers);
+
+    const popup = document.createElement("div");
+    const name = document.createElement("strong");
+    const count = document.createElement("p");
+
+    name.textContent = shop.name;
+    count.textContent = `訪問回数：${shop.count}回`;
+
+    popup.append(name, count);
+    marker.bindPopup(popup);
+
+    bounds.push([location.lat, location.lon]);
+  }
+
+  // ピンがある範囲に地図を合わせる
+  if (bounds.length > 0) {
+    allShopsMap.fitBounds(bounds, {
+      padding: [30, 30],
+      maxZoom: 15
+    });
+  }
 }
 
 function renderShops() {
@@ -421,13 +586,56 @@ function renderShops() {
       [shop.area, shop.genre].filter(Boolean).join(" ・ ") ||
       "詳細未登録";
 
+    // 平均評価を計算（評価が0より大きい記録のみ対象）
+    const ratedVisits = shop.visits.filter(
+      visit => Number(visit.rating) > 0
+    );
+
+    const averageRating = ratedVisits.length
+      ? (
+        ratedVisits.reduce(
+          (total, visit) => total + Number(visit.rating),
+          0
+        ) / ratedVisits.length
+      ).toFixed(1)
+      : null;
+
+    const rating = document.createElement("small");
+
+    if (averageRating !== null) {
+      rating.className = "shop-average-rating";
+      rating.textContent = `★ ${averageRating}`;
+    }
+
     const count = document.createElement("div");
     count.className = "shop-visits";
     count.innerHTML = `<strong>${shop.visits.length}回</strong><br>訪問`;
 
-    info.append(name, meta);
-    card.append(thumb, info, count);
+    if (averageRating !== null) {
+      info.append(name, meta, rating);
+    } else {
+      info.append(name, meta);
+    }
 
+    // 来店記録追加ボタン
+    const addButton = document.createElement("button");
+    addButton.type = "button";
+    addButton.className = "add-visit-button";
+    addButton.textContent = "＋ 来店記録を追加";
+
+    addButton.addEventListener("click", event => {
+      event.stopPropagation();
+      openDialogForShop(shop);
+    });
+
+    // 店舗カードの構成
+    const cardContent = document.createElement("div");
+    cardContent.className = "shop-card-content";
+
+    cardContent.append(info, addButton);
+    card.append(thumb, cardContent, count);
+
+    // カードをクリックすると店舗詳細へ
     card.style.cursor = "pointer";
     card.addEventListener("click", () => {
       selectedShopKey = shop.name.trim().toLocaleLowerCase();
@@ -435,6 +643,7 @@ function renderShops() {
     });
 
     list.append(card);
+
   });
 
   // 店舗詳細を表示中なら、編集後の内容に更新する
@@ -554,6 +763,44 @@ function openDialog() {
   $("shopName").focus();
 }
 
+// お店一覧から来店記録を追加する
+function openDialogForShop(shop) {
+  resetDialog();
+
+  // 既存のお店情報を自動入力
+  $("shopName").value = shop.name;
+  $("area").value = shop.area || "";
+  $("genre").value = shop.genre || "";
+
+  // 登録済みの住所があれば引き継ぐ
+  const previousVisit = shop.visits.find(
+    v => v.address && v.address.trim()
+  );
+
+  $("address").value = previousVisit
+    ? previousVisit.address
+    : "";
+
+  $("visitDialogTitle").textContent = "来店記録を追加";
+
+  dialog.showModal();
+}
+
+$("shopName").addEventListener("blur", () => {
+  const shopName = $("shopName").value.trim().toLocaleLowerCase();
+
+  if (!shopName || $("address").value.trim()) return;
+
+  const previousVisit = sortedVisits().find(v =>
+    v.shopName.trim().toLocaleLowerCase() === shopName &&
+    v.address && v.address.trim()
+  );
+
+  if (previousVisit) {
+    $("address").value = previousVisit.address;
+  }
+});
+
 function editVisit(id) {
   const visit = visits.find(v => v.id === id);
   if (!visit) return;
@@ -563,6 +810,7 @@ function editVisit(id) {
   $("shopName").value = visit.shopName;
   $("visitDate").value = visit.visitDate;
   $("area").value = visit.area || "";
+  $("address").value = visit.address || "";
   $("genre").value = visit.genre || "";
   $("memo").value = visit.memo || "";
   selectedPhoto = visit.photo || "";
@@ -733,6 +981,7 @@ $("visitForm").addEventListener("submit", event => {
     shopName,
     visitDate,
     area: $("area").value.trim(),
+    address: $("address").value.trim(),
     genre: $("genre").value,
     rating,
     memo: $("memo").value.trim(),
